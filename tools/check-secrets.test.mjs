@@ -25,3 +25,23 @@ test('caminhos .env são proibidos, exceto .env.example', () => {
   assert.equal(isForbiddenPath('.env.example'), false);
   assert.equal(isForbiddenPath('src/env.ts'), false);
 });
+
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+test('--staged pega arquivo renomeado para .env', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cs-'));
+  const git = (...a) => execFileSync('git', a, { cwd: dir, stdio: 'pipe' });
+  git('init', '-q');
+  git('config', 'user.email', 't@t');
+  git('config', 'user.name', 't');
+  writeFileSync(join(dir, 'notas.txt'), 'nada demais\n');
+  git('add', '.');
+  git('-c', 'core.hooksPath=/dev/null', 'commit', '-qm', 'a');
+  git('mv', 'notas.txt', '.env');
+  const r = spawnSync('node', [resolve('tools/check-secrets.mjs'), '--staged'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /\.env: arquivo proibido/);
+});

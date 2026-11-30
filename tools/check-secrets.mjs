@@ -32,7 +32,7 @@ export function isForbiddenPath(path) {
 }
 
 function stagedFiles() {
-  const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACM'], { encoding: 'utf8' });
+  const out = execFileSync('git', ['diff', '--cached', '--name-only', '--diff-filter=ACMR'], { encoding: 'utf8' });
   return out.split('\n').filter(Boolean);
 }
 

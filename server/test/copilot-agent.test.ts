@@ -47,3 +47,19 @@ describe('runCopilotAgent', () => {
     expect(c.events.at(-1)).toMatchObject({ type: 'RUN_ERROR', message: 'llm-refusal' });
   });
 });
+
+describe('toLlmMessages — chamada sem resposta', () => {
+  it('responde com erro a tool call que ficou sem resultado', () => {
+    const out = toLlmMessages([
+      { id: '1', role: 'user', content: 'oi' },
+      { id: '2', role: 'assistant', content: '', toolCalls: [{ id: 't1', type: 'function', function: { name: 'update_block', arguments: '{"a":' } }] },
+      { id: '3', role: 'user', content: 'de novo' },
+    ] as any);
+    expect(out).toEqual([
+      { role: 'user', text: 'oi' },
+      { role: 'assistant', toolCalls: [{ id: 't1', name: 'update_block', args: {} }] },
+      { role: 'tool', toolCallId: 't1', content: 'erro: execução interrompida, a ferramenta não rodou' },
+      { role: 'user', text: 'de novo' },
+    ]);
+  });
+});

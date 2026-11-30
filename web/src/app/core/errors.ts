@@ -12,6 +12,9 @@ const TEXTS: Record<string, string> = {
   timeout: 'O Claude demorou demais para responder.',
   'invalid-tool-args': 'O Claude mandou uma resposta mal formada. Tente de novo.',
   'network-error': 'Falha de rede.',
+  rejected: 'O Claude recusou o formato do pedido. Tente de novo; se repetir, recarregue a página.',
+  aborted: 'A execução foi interrompida.',
+  'internal-error': 'Erro interno no servidor.',
 };
 
 export function errorText(code: string): string {
