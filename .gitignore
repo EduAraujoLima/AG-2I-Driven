@@ -1,0 +1,8 @@
+node_modules
+dist
+.angular
+.superpowers
+.env
+.env.*
+!.env.example
+*.log

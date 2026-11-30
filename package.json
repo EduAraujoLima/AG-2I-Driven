@@ -1,0 +1,15 @@
+{
+  "name": "ag-ui-aulas-poc",
+  "version": "0.1.0",
+  "private": true,
+  "description": "POC para estudar o protocolo AG-UI na geração de aulas",
+  "workspaces": ["server", "web"],
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "prepare": "git config core.hooksPath .githooks || true",
+    "build": "npm run build -w web && npm run build -w server",
+    "test": "node --test tools/*.test.mjs && npm test -w server && npm test -w web",
+    "start": "node server/dist/main.js",
+    "check-secrets": "node tools/check-secrets.mjs"
+  }
+}
