@@ -34,6 +34,8 @@ function blank(type: BlockType): Block {
   const id = newId('b');
   if (type === 'quiz') return { id, type, prompt: 'Pergunta', options: [{ text: 'Opção A', correct: true, feedback: '' }, { text: 'Opção B', correct: false, feedback: '' }] };
   if (type === 'true-false') return { id, type, prompt: 'Marque V ou F', statements: [{ text: 'Afirmação', correct: true }] };
+  if (type === 'table') return { id, type, caption: '', columns: ['Coluna 1', 'Coluna 2'], rows: [['', ''], ['', '']] };
+  if (type === 'chart') return { id, type, chartType: 'bar', title: 'Gráfico', labels: ['A', 'B', 'C'], series: [{ name: 'Série 1', values: [3, 5, 2] }] };
   return { id, type, text: type === 'heading' ? 'Título' : 'Texto' };
 }
 

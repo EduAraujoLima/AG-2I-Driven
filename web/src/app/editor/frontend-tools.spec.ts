@@ -45,3 +45,28 @@ describe('applyTool', () => {
     expect(before.screens[0].blocks[0]).toMatchObject({ text: 'velho' });
   });
 });
+
+describe('applyTool — tabela e gráfico', () => {
+  const chart = { type: 'chart', chartType: 'bar', title: 'Consumo', labels: ['A', 'B'], series: [{ name: 'kWh', values: [3, 4] }] };
+  it('insere gráfico válido', () => {
+    const r = applyTool(lesson(), 'insert_block', { screenId: 's1', afterBlockId: 'b2', block: chart });
+    expect(r.result.startsWith('ok')).toBe(true);
+    expect(r.lesson.screens[0].blocks[2]).toMatchObject({ type: 'chart', labels: ['A', 'B'] });
+  });
+  it('recusa valor que não é número', () => {
+    const r = applyTool(lesson(), 'insert_block', { screenId: 's1', afterBlockId: null, block: { ...chart, series: [{ name: 'kWh', values: ['12', 3] }] } });
+    expect(r.result.startsWith('erro: ')).toBe(true);
+  });
+  it('recusa pizza com duas séries', () => {
+    const r = applyTool(lesson(), 'insert_block', { screenId: 's1', afterBlockId: null, block: { ...chart, chartType: 'pie', series: [{ name: 'a', values: [1, 2] }, { name: 'b', values: [1, 2] }] } });
+    expect(r.result.startsWith('erro: ')).toBe(true);
+  });
+  it('recusa tabela com linha curta', () => {
+    const r = applyTool(lesson(), 'insert_block', { screenId: 's1', afterBlockId: null, block: { type: 'table', columns: ['a', 'b'], rows: [['x']] } });
+    expect(r.result.startsWith('erro: ')).toBe(true);
+  });
+  it('insere tabela válida', () => {
+    const r = applyTool(lesson(), 'insert_block', { screenId: 's1', afterBlockId: null, block: { type: 'table', caption: 'T', columns: ['a', 'b'], rows: [['1', '2']] } });
+    expect(r.lesson.screens[0].blocks[0]).toMatchObject({ type: 'table', columns: ['a', 'b'], rows: [['1', '2']] });
+  });
+});

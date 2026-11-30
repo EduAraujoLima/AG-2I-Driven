@@ -5,11 +5,18 @@ const blockParam = {
   type: 'object',
   description: 'O bloco completo (sem id).',
   properties: {
-    type: { type: 'string', enum: ['heading', 'paragraph', 'callout', 'quiz', 'true-false'] },
+    type: { type: 'string', enum: ['heading', 'paragraph', 'callout', 'quiz', 'true-false', 'table', 'chart'] },
     text: { type: 'string', description: 'heading, paragraph, callout' },
     prompt: { type: 'string', description: 'quiz, true-false' },
     options: { type: 'array', description: 'quiz: 2–5, uma correta', items: { type: 'object', properties: { text: { type: 'string' }, correct: { type: 'boolean' }, feedback: { type: 'string' } }, required: ['text', 'correct', 'feedback'] } },
     statements: { type: 'array', description: 'true-false', items: { type: 'object', properties: { text: { type: 'string' }, correct: { type: 'boolean' } }, required: ['text', 'correct'] } },
+    caption: { type: 'string', description: 'table (opcional)' },
+    columns: { type: 'array', description: 'table: 1–6 títulos de coluna', items: { type: 'string' } },
+    rows: { type: 'array', description: 'table: 1–12 linhas, cada uma com uma célula por coluna', items: { type: 'array', items: { type: 'string' } } },
+    chartType: { type: 'string', enum: ['bar', 'line', 'pie'], description: 'chart' },
+    title: { type: 'string', description: 'chart' },
+    labels: { type: 'array', description: 'chart: 2–12 rótulos', items: { type: 'string' } },
+    series: { type: 'array', description: 'chart: 1–3 séries (pie: 1); values do mesmo tamanho de labels', items: { type: 'object', properties: { name: { type: 'string' }, values: { type: 'array', items: { type: 'number' } } }, required: ['name', 'values'] } },
   },
   required: ['type'],
 };
@@ -45,9 +52,43 @@ export function checkBlock(raw: unknown, id: string): Block | string {
       const ok = str(b['prompt']) && statements.length >= 1 && statements.every((s: any) => str(s?.text) && typeof s?.correct === 'boolean');
       return ok ? { id, type: 'true-false', prompt: b['prompt'], statements: statements.map((s: any) => ({ text: s.text, correct: s.correct })) } : 'true-false precisa de prompt e afirmações com text e correct';
     }
+    case 'table':
+      return checkTable(b, id);
+    case 'chart':
+      return checkChart(b, id);
     default:
       return `tipo de bloco desconhecido: ${String(b['type'])}`;
   }
+}
+
+const isText = (v: unknown): v is string => typeof v === 'string';
+
+function checkTable(b: Record<string, any>, id: string): Block | string {
+  const columns = b['columns'];
+  const rows = b['rows'];
+  if (!Array.isArray(columns) || columns.length < 1 || columns.length > 6 || !columns.every(isText)) return 'table precisa de 1 a 6 columns (texto)';
+  if (!Array.isArray(rows) || rows.length < 1 || rows.length > 12) return 'table precisa de 1 a 12 rows';
+  const bad = rows.findIndex((r: unknown) => !Array.isArray(r) || r.length !== columns.length || !r.every(isText));
+  if (bad >= 0) return `a linha ${bad + 1} precisa de ${columns.length} células de texto`;
+  return { id, type: 'table', ...(isText(b['caption']) && b['caption'] ? { caption: b['caption'] } : {}), columns: [...columns], rows: rows.map((r: string[]) => [...r]) };
+}
+
+function checkChart(b: Record<string, any>, id: string): Block | string {
+  const chartType = b['chartType'];
+  if (!['bar', 'line', 'pie'].includes(chartType)) return 'chartType precisa ser bar, line ou pie';
+  if (!str(b['title'])) return 'chart precisa de title';
+  const labels = b['labels'];
+  if (!Array.isArray(labels) || labels.length < 2 || labels.length > 12 || !labels.every((l: unknown) => str(l))) return 'chart precisa de 2 a 12 labels';
+  const series = b['series'];
+  if (!Array.isArray(series) || series.length < 1 || series.length > 3) return 'chart precisa de 1 a 3 series';
+  for (const s of series) {
+    if (!str(s?.name)) return 'toda série precisa de name';
+    if (!Array.isArray(s.values) || !s.values.every((v: unknown) => typeof v === 'number' && Number.isFinite(v))) return `a série "${s.name}" precisa de values numéricos`;
+    if (s.values.length !== labels.length) return `a série "${s.name}" tem ${s.values.length} values, mas há ${labels.length} labels`;
+  }
+  if (chartType === 'pie' && series.length !== 1) return 'gráfico de pizza tem exatamente 1 série';
+  if (chartType === 'pie' && series[0].values.some((v: number) => v < 0)) return 'gráfico de pizza não aceita valor negativo';
+  return { id, type: 'chart', chartType, title: b['title'], labels: [...labels], series: series.map((s: any) => ({ name: s.name, values: [...s.values] })) };
 }
 
 /** Aplica uma ferramenta à aula, sem alterar a de entrada. Erro → aula igual e `result` começando com "erro: ". */
