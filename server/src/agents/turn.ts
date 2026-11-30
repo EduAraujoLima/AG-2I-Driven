@@ -5,7 +5,7 @@ import type { RunMetrics } from '../metrics.js';
 
 export type Emit = (e: BaseEvent) => void;
 export type TurnHandlers = {
-  onToolStart?: (id: string, name: string) => void;
+  onToolStart?: (id: string, name: string, parentMessageId?: string) => void;
   onToolArgs?: (id: string, delta: string) => void;
   onToolEnd?: (call: LlmToolCall) => void;
 };
@@ -20,6 +20,7 @@ export async function streamTurn(
   handlers: TurnHandlers = {},
 ): Promise<TurnResult> {
   let messageId: string | null = null;
+  let lastMessageId: string | undefined;
   let text = '';
   const names = new Map<string, string>();
   const calls: LlmToolCall[] = [];
@@ -34,6 +35,7 @@ export async function streamTurn(
       case 'text':
         if (!messageId) {
           messageId = newId('msg');
+          lastMessageId = messageId;
           emit({ type: EventType.TEXT_MESSAGE_START, messageId, role: 'assistant' } as BaseEvent);
         }
         text += chunk.delta;
@@ -42,7 +44,7 @@ export async function streamTurn(
       case 'tool-start':
         closeText();
         names.set(chunk.id, chunk.name);
-        handlers.onToolStart?.(chunk.id, chunk.name);
+        handlers.onToolStart?.(chunk.id, chunk.name, lastMessageId);
         break;
       case 'tool-args':
         handlers.onToolArgs?.(chunk.id, chunk.delta);
