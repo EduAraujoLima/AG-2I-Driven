@@ -10,6 +10,8 @@ const PAD = { left: 44, right: 12, top: 40, bottom: 34 };
 const PLOT_W = W - PAD.left - PAD.right;
 const PLOT_H = 170;
 const COLORS = 6;
+/** Margem lateral da linha, para o primeiro e o último ponto (e rótulo) não encostarem na borda. */
+const LINE_INSET = 24;
 
 export function truncate(text: string, max: number): string {
   return text.length <= max ? text : text.slice(0, Math.max(1, max - 1)) + '…';
@@ -108,9 +110,9 @@ const fmt = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1)).repl
               }
             } @else {
               @for (line of lines(); track $index; let s = $index) {
-                <polyline class="line s{{ s % colors }}" [attr.points]="line.points" />
+                <polyline class="line s{{ s % colors }}" [attr.points]="line.points" [attr.transform]="'translate(' + inset + ',0)'" />
                 @for (p of line.pts; track $index; let i = $index) {
-                  <circle class="dot c{{ s % colors }}" [attr.cx]="p[0]" [attr.cy]="p[1]" r="3.5"><title>{{ c.series[s].name }} · {{ c.labels[i] }}: {{ fmt(c.series[s].values[i]) }}</title></circle>
+                  <circle class="dot c{{ s % colors }}" [attr.cx]="p[0] + inset" [attr.cy]="p[1]" r="3.5"><title>{{ c.series[s].name }} · {{ c.labels[i] }}: {{ fmt(c.series[s].values[i]) }}</title></circle>
                 }
               }
             }
@@ -168,6 +170,7 @@ export class ChartView {
   readonly plotH = PLOT_H;
   readonly colors = COLORS;
   readonly pieLegendX = 250;
+  readonly inset = LINE_INSET;
   readonly fmt = fmt;
   readonly trunc = truncate;
 
@@ -184,7 +187,7 @@ export class ChartView {
   });
   readonly lines = computed(() =>
     this.chart().series.map((s) => {
-      const pts = linePoints(s.values, this.range(), PLOT_W, PLOT_H);
+      const pts = linePoints(s.values, this.range(), PLOT_W - 2 * LINE_INSET, PLOT_H);
       return { pts, points: pts.map((p) => p.join(',')).join(' ') };
     }),
   );
@@ -193,7 +196,7 @@ export class ChartView {
 
   labelX(i: number): number {
     const n = this.chart().labels.length;
-    if (this.chart().chartType === 'line') return n > 1 ? (i * PLOT_W) / (n - 1) : PLOT_W / 2;
+    if (this.chart().chartType === 'line') return LINE_INSET + (n > 1 ? (i * (PLOT_W - 2 * LINE_INSET)) / (n - 1) : (PLOT_W - 2 * LINE_INSET) / 2);
     return (i + 0.5) * (PLOT_W / n);
   }
 

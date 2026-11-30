@@ -8,6 +8,9 @@ import { newId, type Block, type BlockType, type LessonState } from '../core/les
 import { EventPanel } from '../events/event-panel';
 import { BlockView } from '../lesson-view/lesson-view';
 import { applyTool, FRONTEND_TOOLS } from './frontend-tools';
+import { ChartView } from '../lesson-view/chart';
+import { addColumn, addRow, chartToGrid, gridToChart, removeColumn, removeRow, setCell, setColumnName, type Grid } from './grid-edit';
+import type { ChartBlock, ChartType, TableBlock } from '../core/lesson.model';
 
 const MAX_ROUNDS = 5;
 
@@ -43,7 +46,7 @@ type ChatItem = { kind: 'user' | 'assistant' | 'tool-call' | 'tool-result'; text
 
 @Component({
   selector: 'poc-editor',
-  imports: [FormsModule, EventPanel, BlockView],
+  imports: [FormsModule, EventPanel, BlockView, ChartView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let l = session.state();
@@ -89,6 +92,73 @@ type ChatItem = { kind: 'user' | 'assistant' | 'tool-call' | 'tool-result'; text
                           <span>{{ s.text }}</span>
                         </div>
                       }
+                    }
+                    @case ('table') {
+                      <input aria-label="Legenda da tabela" placeholder="Legenda (opcional)" [ngModel]="b.caption ?? ''" (ngModelChange)="editTable(screen.id, b.id, setCaption($event))" />
+                      <div class="grid-wrap">
+                        <table class="grid">
+                          <thead><tr>
+                            @for (col of b.columns; track $index; let c = $index) {
+                              <th><input [attr.aria-label]="'Coluna ' + (c + 1)" [ngModel]="col" (ngModelChange)="editTable(screen.id, b.id, colName(c, $event))" />
+                                <button type="button" class="x" [attr.aria-label]="'Remover coluna ' + (c + 1)" [disabled]="b.columns.length <= 1" (click)="editTable(screen.id, b.id, delCol(c))">×</button></th>
+                            }
+                          </tr></thead>
+                          <tbody>
+                            @for (row of b.rows; track $index; let r = $index) {
+                              <tr>
+                                @for (cell of row; track $index; let c = $index) {
+                                  <td><input [attr.aria-label]="'Linha ' + (r + 1) + ', coluna ' + (c + 1)" [ngModel]="cell" (ngModelChange)="editTable(screen.id, b.id, cellFn(r, c, $event))" /></td>
+                                }
+                                <td class="ops"><button type="button" class="x" [attr.aria-label]="'Remover linha ' + (r + 1)" [disabled]="b.rows.length <= 1" (click)="editTable(screen.id, b.id, delRow(r))">×</button></td>
+                              </tr>
+                            }
+                          </tbody>
+                        </table>
+                      </div>
+                      <div class="grid-ops">
+                        <button type="button" (click)="editTable(screen.id, b.id, addRowFn)" [disabled]="b.rows.length >= 12">+ linha</button>
+                        <button type="button" (click)="editTable(screen.id, b.id, addColFn)" [disabled]="b.columns.length >= 6">+ coluna</button>
+                      </div>
+                    }
+                    @case ('chart') {
+                      <div class="chart-edit">
+                        <div class="chart-fields">
+                          <input aria-label="Título do gráfico" [ngModel]="b.title" (ngModelChange)="editChart(screen.id, b.id, { title: $event })" />
+                          <select aria-label="Tipo de gráfico" [ngModel]="b.chartType" (ngModelChange)="setChartType(screen.id, b, $event)">
+                            <option value="bar">Barras</option>
+                            <option value="line">Linha</option>
+                            <option value="pie">Pizza</option>
+                          </select>
+                          @let g = grid(b);
+                          <table class="grid">
+                            <thead><tr>
+                              @for (col of g.columns; track $index; let c = $index) {
+                                <th>
+                                  @if (c === 0) { <span class="muted">Rótulo</span> } @else {
+                                    <input [attr.aria-label]="'Nome da série ' + c" [ngModel]="col" (ngModelChange)="editChartGrid(screen.id, b, colName(c, $event))" />
+                                    <button type="button" class="x" [attr.aria-label]="'Remover série ' + c" [disabled]="g.columns.length <= 2" (click)="editChartGrid(screen.id, b, delCol(c))">×</button>
+                                  }
+                                </th>
+                              }
+                            </tr></thead>
+                            <tbody>
+                              @for (row of g.rows; track $index; let r = $index) {
+                                <tr>
+                                  @for (cell of row; track $index; let c = $index) {
+                                    <td><input [class.num]="c > 0" [attr.aria-label]="(c === 0 ? 'Rótulo ' : 'Valor ') + (r + 1) + (c > 0 ? ', série ' + c : '')" [ngModel]="cell" (change)="editChartGrid(screen.id, b, cellFn(r, c, $any($event.target).value))" /></td>
+                                  }
+                                  <td class="ops"><button type="button" class="x" [attr.aria-label]="'Remover rótulo ' + (r + 1)" [disabled]="g.rows.length <= 2" (click)="editChartGrid(screen.id, b, delRow(r))">×</button></td>
+                                </tr>
+                              }
+                            </tbody>
+                          </table>
+                          <div class="grid-ops">
+                            <button type="button" (click)="editChartGrid(screen.id, b, addLabel)" [disabled]="g.rows.length >= 12">+ rótulo</button>
+                            <button type="button" (click)="editChartGrid(screen.id, b, addSeries)" [disabled]="b.chartType === 'pie' || g.columns.length >= 4">+ série</button>
+                          </div>
+                        </div>
+                        <poc-chart [chart]="b" />
+                      </div>
                     }
                     @default {
                       <textarea [attr.aria-label]="'Texto do bloco ' + (bi + 1)" [rows]="b.type === 'heading' ? 1 : 3" [ngModel]="$any(b).text" (ngModelChange)="editField(screen.id, b.id, 'text', $event)"></textarea>
@@ -151,6 +221,19 @@ type ChatItem = { kind: 'user' | 'assistant' | 'tool-call' | 'tool-result'; text
     .spacer { flex: 1; }
     .opt { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; }
     .opt input[type=checkbox] { width: auto; }
+    .grid-wrap { overflow-x: auto; }
+    .grid { border-collapse: collapse; }
+    .grid th, .grid td { padding: 2px; vertical-align: middle; }
+    .grid th { display: table-cell; white-space: nowrap; }
+    .grid input { min-width: 90px; padding: 4px 6px; }
+    .grid input.num { text-align: right; min-width: 70px; }
+    .grid th input { font-weight: 600; width: calc(100% - 24px); }
+    .x { padding: 0 6px; border: 0; background: none; color: var(--muted); }
+    .grid-ops { display: flex; gap: 6px; }
+    .grid-ops button { font-size: 13px; }
+    .chart-edit { display: grid; gap: 12px; }
+    .chart-fields { display: grid; gap: 6px; min-width: 0; overflow-x: auto; justify-items: start; }
+    .chart-fields > input, .chart-fields > select { max-width: 420px; }
     .add { display: flex; gap: 6px; flex-wrap: wrap; }
     .add button { font-size: 13px; }
     .side { position: sticky; top: 64px; height: calc(100vh - 80px); display: flex; flex-direction: column; overflow: hidden; }
@@ -175,7 +258,14 @@ export class EditorPage {
   private readonly handoff = inject(LessonHandoff);
   readonly session = this.agents.create('copilot', this.handoff.lesson ?? sampleLesson());
   readonly errorText = errorText;
-  readonly types: BlockType[] = ['heading', 'paragraph', 'callout', 'quiz', 'true-false'];
+  readonly types: BlockType[] = ['heading', 'paragraph', 'callout', 'quiz', 'true-false', 'table', 'chart'];
+  readonly addRowFn = addRow;
+  readonly addColFn = addColumn;
+  readonly addLabel = (t: TableBlock) => {
+    const next = addRow(t);
+    return next === t ? t : setCell(next, next.rows.length - 1, 0, `Item ${next.rows.length}`);
+  };
+  readonly addSeries = (t: TableBlock) => (t.columns.length >= 4 ? t : setColumnName(addColumn(t), t.columns.length, `Série ${t.columns.length}`));
   readonly selected = signal<string | null>(null);
   readonly flash = signal<string | null>(null);
   readonly preview = signal<string | null>(null);
@@ -297,6 +387,42 @@ export class EditorPage {
       if (b?.statements?.[i]) b.statements[i].correct = value;
     });
   }
+  // Tabela e gráfico: as funções puras de grid-edit; o gráfico é editado como uma grade (rótulos × séries).
+  setCaption = (v: string) => (t: TableBlock): TableBlock => ({ ...t, caption: v });
+  colName = (c: number, v: string) => (t: TableBlock) => setColumnName(t, c, v);
+  cellFn = (r: number, c: number, v: string) => (t: TableBlock) => setCell(t, r, c, v);
+  delRow = (r: number) => (t: TableBlock) => removeRow(t, r);
+  delCol = (c: number) => (t: TableBlock) => removeColumn(t, c);
+
+  grid(b: ChartBlock): Grid {
+    return chartToGrid(b);
+  }
+  private replaceBlock(sid: string, bid: string, fn: (b: Block) => Block): void {
+    this.mutate((l) => {
+      const s = l.screens.find((x) => x.id === sid);
+      if (s) s.blocks = s.blocks.map((b) => (b.id === bid ? fn(b) : b));
+    });
+  }
+  editTable(sid: string, bid: string, fn: (t: TableBlock) => TableBlock): void {
+    this.replaceBlock(sid, bid, (b) => (b.type === 'table' ? fn(b) : b));
+  }
+  editChart(sid: string, bid: string, change: Partial<ChartBlock>): void {
+    this.replaceBlock(sid, bid, (b) => (b.type === 'chart' ? { ...b, ...change } : b));
+  }
+  // Sempre a partir do bloco atual do estado (pelo id), nunca do que o template desenhou por último:
+  // duas ações seguidas antes de redesenhar fariam a segunda apagar a primeira.
+  editChartGrid(sid: string, chart: ChartBlock, fn: (t: TableBlock) => TableBlock): void {
+    this.replaceBlock(sid, chart.id, (b) => (b.type === 'chart' ? gridToChart(b, fn({ id: b.id, type: 'table', ...chartToGrid(b) })) : b));
+  }
+  setChartType(sid: string, chart: ChartBlock, type: ChartType): void {
+    // Pizza tem uma série só e sem negativos: fica a primeira, com os negativos zerados.
+    this.replaceBlock(sid, chart.id, (b) => {
+      if (b.type !== 'chart') return b;
+      const series = type === 'pie' ? [{ ...b.series[0], values: b.series[0].values.map((v) => Math.max(0, v)) }] : b.series;
+      return { ...b, chartType: type, series };
+    });
+  }
+
   addBlock(sid: string, type: BlockType): void {
     this.mutate((l) => l.screens.find((s) => s.id === sid)?.blocks.push(blank(type)));
   }
