@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, input, signal } from '@angular/core';
 import type { Block, LessonState } from '../core/lesson.model';
+import { ChartView } from './chart';
 
 @Component({
   selector: 'poc-block',
+  imports: [ChartView],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let b = block();
@@ -19,6 +21,20 @@ import type { Block, LessonState } from '../core/lesson.model';
           }
         </div>
       }
+      @case ('table') {
+        <div class="table-wrap">
+          <table class="data">
+            @if (b.caption) { <caption>{{ b.caption }}</caption> }
+            <thead><tr>@for (c of b.columns; track $index) { <th scope="col">{{ c }}</th> }</tr></thead>
+            <tbody>
+              @for (r of b.rows; track $index) {
+                <tr>@for (cell of r; track $index) { <td>{{ cell }}</td> }</tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      @case ('chart') { <poc-chart [chart]="b" /> }
       @case ('true-false') {
         <div class="activity">
           <p class="prompt">{{ b.prompt }}<span class="caret"></span></p>
@@ -44,6 +60,11 @@ import type { Block, LessonState } from '../core/lesson.model';
     .right { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
     .wrong { border-color: var(--bad); background: color-mix(in srgb, var(--bad) 15%, transparent); }
     .feedback { font-size: 13px; color: var(--muted); margin: 0 0 4px 8px; }
+    .table-wrap { overflow-x: auto; margin: 0 0 8px; }
+    .data { border-collapse: collapse; width: 100%; font-size: 14px; }
+    .data caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+    .data th, .data td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+    .data thead th { background: var(--chip); }
     .tf { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; }
     .caret { display: none; }
     :host(.streaming) .caret { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--accent); animation: blink 1s steps(2) infinite; }
