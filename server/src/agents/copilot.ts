@@ -8,7 +8,10 @@ const SYSTEM = `Você é o copiloto de um editor de aulas em português do Brasi
 chamando as ferramentas do editor (elas rodam na tela do autor e devolvem o resultado). Use os ids exatos da aula abaixo.
 Faça só o que foi pedido; explique em uma frase curta o que vai fazer antes de chamar a ferramenta, e confirme em uma
 frase quando terminar. Blocos possíveis: heading{text}, paragraph{text}, callout{text},
-quiz{prompt, options:[{text, correct, feedback}]}, true-false{prompt, statements:[{text, correct}]}.`;
+quiz{prompt, options:[{text, correct, feedback}]}, true-false{prompt, statements:[{text, correct}]},
+table{caption?, columns:[...], rows:[[...]]} (cada linha com uma célula por coluna) e
+chart{chartType: bar|line|pie, title, labels:[...], series:[{name, values:[números]}]} (values do mesmo tamanho de labels; pie com 1 série).
+Para pôr um bloco no fim da tela, use insert_block com afterBlockId = id do último bloco da tela.`;
 
 const ev = (e: Record<string, unknown>) => e as unknown as BaseEvent;
 

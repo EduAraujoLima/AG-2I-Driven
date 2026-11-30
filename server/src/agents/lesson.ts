@@ -28,7 +28,9 @@ const OUTLINE_TOOLS: LlmTool[] = [
 
 const ADD_BLOCK: LlmTool = {
   name: 'add_block',
-  description: 'Acrescenta um bloco ao fim da tela atual. Blocos: heading, paragraph, callout (destaque), quiz (2–5 opções, uma correta, feedback em cada), true-false (afirmações com correct).',
+  description:
+    'Acrescenta um bloco ao fim da tela atual. Blocos: heading, paragraph, callout (destaque), quiz (2–5 opções, uma correta, feedback em cada), true-false (afirmações com correct), ' +
+    'table (columns 1–6, rows 1–12, cada linha com uma célula por coluna) e chart (chartType bar|line|pie, title, labels 2–12, series 1–3 com values numéricos do mesmo tamanho de labels; pie tem 1 série sem negativos).',
   parameters: { type: 'object', properties: { block: z.toJSONSchema(blockSchema) as Record<string, unknown> }, required: ['block'] },
 };
 
@@ -168,7 +170,8 @@ async function fillRun(plan: z.infer<typeof outlineResumeSchema>, audience: stri
           emit(ev({ type: EventType.STATE_DELTA, delta: [{ op: 'remove', path: `/screens/${si}/blocks/${p.index}` }] }));
           for (const other of pending.values()) if (other.index != null && other.index > p.index) other.index--;
         }
-        return results.set(call.id, 'erro: bloco inválido — confira o tipo e os campos');
+        const why = parsed.error.issues.map((i) => (i.path.length ? `${i.path.join('.')}: ` : '') + i.message).slice(0, 3).join('; ');
+        return results.set(call.id, `erro: bloco inválido — ${why}`);
       }
       const final = { ...parsed.data, id: p?.index != null ? blocks[p.index].id : newId('b') } as Block;
       if (p?.index != null) {
@@ -185,7 +188,9 @@ async function fillRun(plan: z.infer<typeof outlineResumeSchema>, audience: stri
 Aula: "${plan.title}". Objetivos: ${plan.objectives.join('; ') || '—'}.
 Roteiro: ${plan.outline.map((o, i) => `${i + 1}. ${o.title} — ${o.goal}`).join(' | ')}.
 Agora escreva só a tela ${si + 1}, "${item.title}" (objetivo: ${item.goal}), com add_block: um heading, 1 a 3 paragraph curtos,
-no máximo um callout e, se fizer sentido, uma atividade (quiz ou true-false). Quando terminar, responda só "pronto".`;
+no máximo um callout e, se fizer sentido, uma atividade (quiz ou true-false). Use table ou chart só quando a tela tiver
+dados de verdade para comparar (números, categorias, etapas); nunca invente números precisos sem dizer que são exemplos.
+Quando terminar, responda só "pronto".`;
     const messages: LlmMessage[] = [{ role: 'user', text: `Escreva a tela "${item.title}".` }];
     for (let turn = 0; turn < MAX_FILL_TURNS; turn++) {
       results.clear();

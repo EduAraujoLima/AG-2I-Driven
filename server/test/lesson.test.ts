@@ -36,3 +36,31 @@ describe('emptyLesson / newId', () => {
     expect(newId('b')).not.toBe(a);
   });
 });
+
+describe('blockSchema — tabela e gráfico', () => {
+  const table = { type: 'table', caption: 'Consumo', columns: ['Aparelho', 'kWh'], rows: [['Geladeira', '30'], ['Chuveiro', '60']] };
+  const bar = { type: 'chart', chartType: 'bar', title: 'Consumo', labels: ['Geladeira', 'Chuveiro'], series: [{ name: 'kWh', values: [30, 60] }] };
+  const msg = (r: any) => r.error.issues.map((i: any) => i.message).join(' | ');
+
+  it('aceita tabela e gráfico válidos', () => {
+    expect(blockSchema.safeParse(table).success).toBe(true);
+    expect(blockSchema.safeParse(bar).success).toBe(true);
+  });
+  it('recusa linha com número errado de células', () => {
+    const r = blockSchema.safeParse({ ...table, rows: [['Geladeira']] });
+    expect(r.success).toBe(false);
+    expect(msg(r)).toMatch(/células/);
+  });
+  it('recusa values com tamanho diferente de labels', () => {
+    const r = blockSchema.safeParse({ ...bar, labels: ['a', 'b', 'c', 'd'], series: [{ name: 's', values: [1, 2, 3] }] });
+    expect(r.success).toBe(false);
+    expect(msg(r)).toMatch(/values/);
+  });
+  it('recusa pizza com duas séries', () => {
+    const r = blockSchema.safeParse({ ...bar, chartType: 'pie', series: [{ name: 'a', values: [1, 2] }, { name: 'b', values: [1, 2] }] });
+    expect(r.success).toBe(false);
+  });
+  it('recusa pizza com valor negativo', () => {
+    expect(blockSchema.safeParse({ ...bar, chartType: 'pie', series: [{ name: 'a', values: [1, -2] }] }).success).toBe(false);
+  });
+});

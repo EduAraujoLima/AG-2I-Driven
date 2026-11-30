@@ -41,10 +41,19 @@ export class DemoLlm implements LlmClient {
   }
 
   private blocks(req: LlmRequest): LlmChunk[] {
-    const screen = req.system.match(/escreva só a tela \d+, "([^"]+)"/)?.[1] ?? 'Tela';
+    const m = req.system.match(/escreva só a tela (\d+), "([^"]+)"/);
+    const screen = m?.[2] ?? 'Tela';
+    const n = Number(m?.[1] ?? 1);
+    const data: LlmChunk[] =
+      n === 1
+        ? this.tool('add_block', { block: { type: 'table', caption: 'Exemplo de dados (demonstração)', columns: ['Item', 'Valor'], rows: [['A', '12'], ['B', '20'], ['C', '9']] } }, 3)
+        : n === 2
+          ? this.tool('add_block', { block: { type: 'chart', chartType: 'bar', title: 'Exemplo de gráfico (demonstração)', labels: ['Manhã', 'Meio-dia', 'Tarde'], series: [{ name: 'Valor', values: [12, 20, 9] }] } }, 3)
+          : [];
     return [
       ...this.tool('add_block', { block: { type: 'heading', text: screen } }),
       ...this.tool('add_block', { block: { type: 'paragraph', text: `Este é um texto de demonstração para a tela "${screen}". Com a chave configurada, o Claude escreve aqui o conteúdo de verdade, e você vê o texto chegando aos poucos.` } }, 12),
+      ...data,
       ...this.tool('add_block', { block: { type: 'quiz', prompt: 'Qual destas frases é verdadeira?', options: [{ text: 'Este é o modo demonstração', correct: true, feedback: 'Isso.' }, { text: 'Este texto veio do Claude', correct: false, feedback: 'Ainda não.' }] } }, 4),
       this.done('tool'),
     ];

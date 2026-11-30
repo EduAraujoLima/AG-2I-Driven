@@ -17,6 +17,9 @@ describe('DemoLlm', () => {
     const s2 = replay(c2.events);
     expect(s2.phase).toBe('done');
     expect(s2.screens.every((s: any) => s.blocks.length >= 2)).toBe(true);
+    const types = s2.screens.flatMap((s: any) => s.blocks.map((b: any) => b.type));
+    expect(types).toContain('table');
+    expect(types).toContain('chart');
   });
 
   it('copiloto chama update_block com um id real da aula', async () => {
