@@ -82,8 +82,8 @@ docs/insights-dasher.md
 - [ ] **Step 1: Testes** (`node --test`):
   - `findSecrets('x=sk-ant-api03-' + 'a'.repeat(40))` → 1 achado, `rule: 'anthropic-key'`.
   - `findSecrets('ANTHROPIC_API_KEY=')` → 0 (nome sem valor é permitido).
-  - `findSecrets('ANTHROPIC_API_KEY=abc123def456ghi789')` → 1, `rule: 'assigned-secret'` (qualquer `*_KEY`/`*_PASSWORD`/`*_SECRET`/`*_TOKEN` com valor ≥ 8 chars).
-  - `findSecrets('-----BEGIN PRIVATE KEY-----')` → 1.
+  - `findSecrets('ANTHROPIC_API_KEY' + '=abc123def456ghi789')` → 1, `rule: 'assigned-secret'` (qualquer `*_KEY`/`*_PASSWORD`/`*_SECRET`/`*_TOKEN` com valor ≥ 8 chars).
+  - `findSecrets('-----BEGIN PRIVATE ' + 'KEY-----')` → 1.
   - `isForbiddenPath('.env')`, `isForbiddenPath('server/.env.local')` → true; `isForbiddenPath('.env.example')` → false.
 - [ ] **Step 2:** `node --test tools/` → FAIL.
 - [ ] **Step 3:** Implementar. `--staged` lê `git diff --cached --name-only --diff-filter=ACM` e o conteúdo por `git show :<path>`. Nunca imprime o trecho achado.
