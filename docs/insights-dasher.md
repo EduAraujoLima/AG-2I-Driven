@@ -124,7 +124,7 @@ O que se viu:
 
 Para levar ao Dasher:
 - **Formato:** `table` e `chart` cabem como blocos novos do formato v3 (dados em JSON, render no player). O SVG
-  próprio passa na CSP do player sem exceção e não pesa no bundle; o componente da POC tem ~220 linhas.
+  próprio passa na CSP do player sem exceção e não pesa no bundle; o componente da POC tem ~200 linhas.
 - **Acessibilidade:** o gráfico sai com `role="img"`, `aria-label` com o título e uma tabela de dados em "Ver dados",
   o que atende o leitor de tela sem depender do desenho.
 - **Edição:** editar o gráfico como uma grade (rótulos × séries) foi natural; o Studio pode reaproveitar a mesma grade
