@@ -92,3 +92,41 @@ custo e latência por tipo de geração.
 Uma fatia fina no Dasher: "gerar roteiro com aprovação" no Studio, usando a interrupção do AG-UI, SSE atrás do nginx
 com o timeout ajustado e o `SpendGuard` por volta. O preenchimento das telas fica para depois, quando o roteiro
 aprovado provar que vale a pena.
+
+## Tabela e gráfico (2026-12-01)
+
+A POC ganhou dois blocos novos, que o Dasher não tem: `table` (até 6 colunas × 12 linhas) e `chart` (barras, linha
+ou pizza; até 3 séries e 12 rótulos), desenhados em SVG próprio, sem biblioteca. Medido com uma aula real
+("Consumo de energia elétrica em casa", 4 telas):
+
+| Execução | Duração | Tokens (entrada / saída) |
+|---|---|---|
+| Roteiro | ~7–10 s | 2.744 / 1.041 |
+| Preenchimento de 4 telas | ~33 s | 23.993 / 4.279 |
+| Copiloto: "crie uma tabela e um gráfico de barras no fim da tela" (3 runs) | ~19 s | 21.331 / 2.503 |
+
+O que se viu:
+- **Na geração, o Claude usou dado com parcimônia:** uma tabela só, em 4 telas, e nenhum gráfico. Seguiu a
+  instrução de não inventar número preciso: a legenda da tabela diz "Valores aproximados, só como exemplo. Veja a
+  etiqueta do seu aparelho" e os valores vêm como "cerca de 4.500 W".
+- **No copiloto, os blocos de dados saíram certos de primeira:** tabela com 3 colunas e 5 linhas coerentes, e gráfico
+  de barras com os mesmos 5 aparelhos e valores numéricos (`4500`, `1000`, `60`, `10`, `5`), ambos no fim da tela. A
+  validação (número de células por linha, `values` do tamanho de `labels`) não precisou recusar nada nesta rodada.
+- **O mesmo engano das outras rodadas, agora pela terceira vez:** depois de inserir os dois blocos, o Claude disse que
+  "a tela já tinha uma tabela e um gráfico" e que tinha criado cópias e posto no lugar errado. Nada disso aconteceu
+  (o log de eventos mostra uma inserção de cada, no fim). O modelo recebe a aula já alterada e confunde o que ele
+  mesmo fez com o que já existia. **Para o Dasher, isso é o principal ajuste do copiloto:** o resultado da ferramenta
+  precisa dizer o que mudou e onde ("tabela b-… inserida como 7º e último bloco da tela"), e o estado enviado pode
+  marcar os blocos criados no turno anterior.
+- **Escala do gráfico:** valores de ordens de grandeza muito diferentes (4.500 W contra 5 W) deixam as barras pequenas
+  quase invisíveis. O rótulo de valor em cima de cada barra resolve a leitura; para o Dasher, valeria um aviso ao
+  autor (ou escala logarítmica opcional) quando a razão entre o maior e o menor valor passar de ~100.
+
+Para levar ao Dasher:
+- **Formato:** `table` e `chart` cabem como blocos novos do formato v3 (dados em JSON, render no player). O SVG
+  próprio passa na CSP do player sem exceção e não pesa no bundle; o componente da POC tem ~220 linhas.
+- **Acessibilidade:** o gráfico sai com `role="img"`, `aria-label` com o título e uma tabela de dados em "Ver dados",
+  o que atende o leitor de tela sem depender do desenho.
+- **Edição:** editar o gráfico como uma grade (rótulos × séries) foi natural; o Studio pode reaproveitar a mesma grade
+  para tabela e gráfico. Um bug encontrado e corrigido na POC vale lá também: ações seguidas na interface devem partir
+  do bloco atual do estado (pelo id), não do que a tela desenhou por último, senão a segunda ação desfaz a primeira.
